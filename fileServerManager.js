@@ -1,152 +1,156 @@
-const fs = require('fs');
-const http = require('http');
-const path = require('path');
-const eventos = require('events');
+const filesystem = require('fs');
+const httpModule = require('http');
+const pathModule = require('path');
+const EventEmitter = require('events');
 
-const emitter = new eventos();
+const eventEmitter = new EventEmitter();
 
-
-emitter.on('fileRead', (filename) =>{
-    console.log(`File "${filename}" has been succesfully.`) 
+// Evento disparado cuando un archivo es leído correctamente
+eventEmitter.on('archivoLeido', (nombreArchivo) => {
+    console.log(`El archivo "${nombreArchivo}" ha sido leído correctamente.`);
 });
 
-
-emitter.on('fileUpdate', (filename) =>{
-    console.log(`File "${filename}" has been update.`) 
+// Evento disparado cuando un archivo es actualizado
+eventEmitter.on('archivoActualizado', (nombreArchivo) => {
+    console.log(`El archivo "${nombreArchivo}" ha sido actualizado.`);
 });
 
-emitter.on('fileDelete', (filename) =>{
-    console.log(`File "${filename}" has been delete.`)
+// Evento disparado cuando un archivo es eliminado
+eventEmitter.on('archivoEliminado', (nombreArchivo) => {
+    console.log(`El archivo "${nombreArchivo}" ha sido eliminado.`);
 });
 
-emitter.on('fileWrite', (filename) =>{
-    console.log(`File "${filename}" has been written.`)
+// Evento disparado cuando un archivo es escrito
+eventEmitter.on('archivoEscrito', (nombreArchivo) => {
+    console.log(`El archivo "${nombreArchivo}" ha sido escrito.`);
 });
 
-// Función asincrónica para registrar logs
-async function logRequest(method, url) {
-    const date = new Date().toISOString();
-    const logEntry = `${date} - ${method} - ${url}\n`;
-    const logPath = path.join(__dirname, 'log.txt');
+// Función asincrónica para registrar logs de peticiones HTTP
+async function registrarLog(metodo, urlPeticion) {
+    const fechaActual = new Date().toISOString();
+    const entradaLog = `${fechaActual} - ${metodo} - ${urlPeticion}\n`;
+    const rutaLog = pathModule.join(__dirname, 'log.txt');
     try {
-        await fs.promises.appendFile(logPath, logEntry);
-    } catch (err) {
-        console.error('Error writing to log file:', err);
+        await filesystem.promises.appendFile(rutaLog, entradaLog);
+    } catch (error) {
+        console.error('Error al escribir en el archivo de log:', error);
     }
 }
 
-const filePath = path.join(__dirname, 'archivo.txt');
+// Ruta del archivo principal a manejar
+const rutaArchivo = pathModule.join(__dirname, 'archivo.txt');
 
+const servidor = httpModule.createServer(async (solicitud, respuesta) => {
+    // Registrar cada petición en el log
+    await registrarLog(solicitud.method, solicitud.url);
 
-const server = http.createServer(async (req, res) => {
-
-    await logRequest(req.method, req.url);
-
-        // Rutas para /user
-        if (req.url === '/user' && req.method === 'GET') {
-            res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ message: 'GET /user recibido' }));
-        } else if (req.url === '/user' && req.method === 'POST') {
-            res.writeHead(201, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ message: 'POST /user recibido' }));
-        } else if (req.url === '/user' && req.method === 'PUT') {
-            res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ message: 'PUT /user recibido' }));
-        } else if (req.url === '/user' && req.method === 'DELETE') {
-            res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ message: 'DELETE /user recibido' }));
-        }
-        // Rutas originales
-        else if(req.url === '/') {
-            res.writeHead(200, { 'Content-Type': 'text/plain' });
-            res.end('Welcome to file server manager.');
-        } else if (req.url === '/file') {
-            if (req.method === 'GET') {
-                // Read file
-                fs.readFile(filePath, 'utf8', (err, data) => {
-                    if (err) {
-                        res.writeHead(500, { 'Content-Type': 'text/plain' });
-                        res.end('Error reading file');
-                        return;
-                    };
-
-                    emitter.emit('fileRead', filePath);
-
-                    res.writeHead(200, { 'Content-Type': 'text/plain' });
-                    res.end(data);
-                });
-            } else if (req.method === 'POST') {
-                // Write file (overwrite)
-                let body = '';
-                req.on('data', chunk => {
-                    body += chunk.toString();
-                });
-                req.on('end', () => {
-                    fs.writeFile(filePath, body, (err) => {
-                        if (err) {
-                            res.writeHead(500, { 'Content-Type': 'text/plain' });
-                            res.end('Error writing to file');
-                            return;
-                        }
-                        emitter.emit('fileWrite', filePath);
-                        res.writeHead(200, { 'Content-Type': 'text/plain' });
-                        res.end('File has been written');
-                    });
-                });
-            } else if (req.method === 'PUT') {
-                // Update file (append)
-                fs.appendFile(filePath, '\nContenido adicional', (err) => {
-                    if (err){
-                        res.writeHead(500, { 'Content-Type': 'text/plain' });
-                        res.end('Error updating file');
-                        return;
-                    }
-
-                    emitter.emit('fileUpdate', filePath);
-
-                    res.writeHead(200, { 'Content-Type': 'text/plain' });
-                    res.end("File has been updated");
-                });
-            } else if (req.method === 'DELETE') {
-                // Delete file
-                fs.unlink(filePath, (err) => {
-                    if (err){
-                        res.writeHead(500, { 'Content-Type': 'text/plain' });
-                        res.end('Error deleting file');
-                        return;
-                    }
-
-                    emitter.emit('fileDelete', filePath);
-
-                    res.writeHead(200, { 'Content-Type': 'text/plain' });
-                    res.end("File has been deleted");
-                });
-            } else {
-                res.writeHead(405, { 'Content-Type': 'text/plain' });
-                res.end('Method not allowed');
-            }
-    } else if (req.url === '/leer-log') {
-
-        const logPath = path.join(__dirname, 'log.txt');
-        try {
-            const data = await fs.promises.readFile(logPath, 'utf8');
-            res.writeHead(200, { 'Content-Type': 'text/plain' });
-            res.end(data);
-        } catch (err) {
-            res.writeHead(500, { 'Content-Type': 'text/plain' });
-            res.end('Error reading log file');
-        }
-
-    } else {
-        res.writeHead(404, { 'Content-Type': 'text/plain' });
-        res.end('Ruta no encontrada');
-
+    // Manejo de rutas para /user con distintos métodos HTTP
+    if (solicitud.url === '/user' && solicitud.method === 'GET') {
+        respuesta.writeHead(200, { 'Content-Type': 'application/json' });
+        respuesta.end(JSON.stringify({ message: 'GET /user recibido' }));
+    } else if (solicitud.url === '/user' && solicitud.method === 'POST') {
+        respuesta.writeHead(201, { 'Content-Type': 'application/json' });
+        respuesta.end(JSON.stringify({ message: 'POST /user recibido' }));
+    } else if (solicitud.url === '/user' && solicitud.method === 'PUT') {
+        respuesta.writeHead(200, { 'Content-Type': 'application/json' });
+        respuesta.end(JSON.stringify({ message: 'PUT /user recibido' }));
+    } else if (solicitud.url === '/user' && solicitud.method === 'DELETE') {
+        respuesta.writeHead(200, { 'Content-Type': 'application/json' });
+        respuesta.end(JSON.stringify({ message: 'DELETE /user recibido' }));
     }
+    // Ruta principal
+    else if (solicitud.url === '/') {
+        respuesta.writeHead(200, { 'Content-Type': 'text/plain' });
+        respuesta.end('Bienvenido al gestor de archivos.');
+    }
+    // Manejo de archivo en ruta /file con varios métodos
+    else if (solicitud.url === '/file') {
+        if (solicitud.method === 'GET') {
+            // Leer el archivo y enviarlo en la respuesta
+            filesystem.readFile(rutaArchivo, 'utf8', (error, datos) => {
+                if (error) {
+                    respuesta.writeHead(500, { 'Content-Type': 'text/plain' });
+                    respuesta.end('Error al leer el archivo');
+                    return;
+                }
 
+                eventEmitter.emit('archivoLeido', rutaArchivo);
+
+                respuesta.writeHead(200, { 'Content-Type': 'text/plain' });
+                respuesta.end(datos);
+            });
+        } else if (solicitud.method === 'POST') {
+            // Escribir (sobrescribir) contenido en el archivo
+            let cuerpo = '';
+            solicitud.on('data', trozo => {
+                cuerpo += trozo.toString();
+            });
+            solicitud.on('end', () => {
+                filesystem.writeFile(rutaArchivo, cuerpo, (error) => {
+                    if (error) {
+                        respuesta.writeHead(500, { 'Content-Type': 'text/plain' });
+                        respuesta.end('Error al escribir en el archivo');
+                        return;
+                    }
+                    eventEmitter.emit('archivoEscrito', rutaArchivo);
+                    respuesta.writeHead(200, { 'Content-Type': 'text/plain' });
+                    respuesta.end('El archivo ha sido escrito');
+                });
+            });
+        } else if (solicitud.method === 'PUT') {
+            // Añadir contenido al archivo (append)
+            filesystem.appendFile(rutaArchivo, '\nContenido adicional', (error) => {
+                if (error) {
+                    respuesta.writeHead(500, { 'Content-Type': 'text/plain' });
+                    respuesta.end('Error al actualizar el archivo');
+                    return;
+                }
+
+                eventEmitter.emit('archivoActualizado', rutaArchivo);
+
+                respuesta.writeHead(200, { 'Content-Type': 'text/plain' });
+                respuesta.end("El archivo ha sido actualizado");
+            });
+        } else if (solicitud.method === 'DELETE') {
+            // Eliminar el archivo
+            filesystem.unlink(rutaArchivo, (error) => {
+                if (error) {
+                    respuesta.writeHead(500, { 'Content-Type': 'text/plain' });
+                    respuesta.end('Error al eliminar el archivo');
+                    return;
+                }
+
+                eventEmitter.emit('archivoEliminado', rutaArchivo);
+
+                respuesta.writeHead(200, { 'Content-Type': 'text/plain' });
+                respuesta.end("El archivo ha sido eliminado");
+            });
+        } else {
+            // Método HTTP no permitido
+            respuesta.writeHead(405, { 'Content-Type': 'text/plain' });
+            respuesta.end('Método no permitido');
+        }
+    }
+    // Ruta para leer el archivo de logs
+    else if (solicitud.url === '/leer-log') {
+        const rutaLogArchivo = pathModule.join(__dirname, 'log.txt');
+        try {
+            const datosLog = await filesystem.promises.readFile(rutaLogArchivo, 'utf8');
+            respuesta.writeHead(200, { 'Content-Type': 'text/plain' });
+            respuesta.end(datosLog);
+        } catch (error) {
+            respuesta.writeHead(500, { 'Content-Type': 'text/plain' });
+            respuesta.end('Error al leer el archivo de logs');
+        }
+    }
+    // Ruta no encontrada
+    else {
+        respuesta.writeHead(404, { 'Content-Type': 'text/plain' });
+        respuesta.end('Ruta no encontrada');
+    }
 });
 
 // Iniciar el servidor en el puerto 3000
-server.listen(3000, () => {
+servidor.listen(3000, () => {
     console.log('Servidor corriendo en http://localhost:3000');
-
 });

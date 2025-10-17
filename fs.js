@@ -1,36 +1,32 @@
-const fs = require('fs');
+const filesystem = require('fs');
 
-// CRUD 
+// Operaciones CRUD con archivos
 
-// Create - Crear un archivo
-fs.writeFile('archivo.txt', 'Inicio...', (err) => {
-  if (err) throw err;
+// Crear un archivo con contenido inicial
+filesystem.writeFile('archivo.txt', 'Inicio...', (error) => {
+  if (error) throw error;
   console.log('El archivo ha sido creado');
 });
 
-// Read - Leer un archivo
-fs.readFile('archivo.txt', 'utf8', (err, data) => {
-  if (err) throw err;
-  console.log('Contenido del archivo:', data);
+// Leer el contenido del archivo
+filesystem.readFile('archivo.txt', 'utf8', (error, contenido) => {
+  if (error) throw error;
+  console.log('Contenido del archivo:', contenido);
 });
 
-
-// Update - Actualizar un archivo
-fs.appendFile('archivo.txt', '\nContenido adicional', (err) => {
-  if (err) throw err;
+// Añadir contenido adicional al archivo existente
+filesystem.appendFile('archivo.txt', '\nContenido adicional', (error) => {
+  if (error) throw error;
   console.log('El archivo ha sido actualizado');
 });
 
-
-
 /*
 
-// Delete - Eliminar un archivo
-fs.unlink('archivo.txt', (err) => {
-  if (err) throw err;
+// Eliminar el archivo
+filesystem.unlink('archivo.txt', (error) => {
+  if (error) throw error;
   console.log('El archivo ha sido eliminado');
 });
 */
 
-// Verificar si un archivo existe
-
+// Aquí podrías verificar si un archivo existe usando filesystem.existsSync o filesystem.access

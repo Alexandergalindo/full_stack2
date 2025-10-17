@@ -1,82 +1,84 @@
-const http = require('http');
-const fs = require('fs').promises; // Using Promises for file operations
-const path = require('path');
-const os = require('os');
+const httpModule = require('http');
+const fsPromises = require('fs').promises; // Usando promesas para operaciones con archivos
+const pathModule = require('path');
+const osModule = require('os');
 const EventEmitter = require('events');
 
-const eventEmitter = new EventEmitter();
+const eventoEmisor = new EventEmitter();
 
-// Event listener for logging when a file is read
-eventEmitter.on('fileRead', (filename) => {
-    console.log(`File "${filename}" has been read successfully.`);
+// Escuchar evento cuando un archivo es leído con éxito
+eventoEmisor.on('archivoLeido', (nombreArchivo) => {
+    console.log(`El archivo "${nombreArchivo}" ha sido leído correctamente.`);
 });
 
-// Function to log requests along with system details
-async function logRequest(req) {
-    const systemInfo = {
-        platform: os.platform(),
-        architecture: os.arch(),
-        freeMemory: os.freemem(),
-        totalMemory: os.totalmem(),
-        uptime: os.uptime(),
+// Función asíncrona para registrar las peticiones junto con información del sistema
+async function registrarPeticion(solicitud) {
+    const infoSistema = {
+        plataforma: osModule.platform(),
+        arquitectura: osModule.arch(),
+        memoriaLibre: osModule.freemem(),
+        memoriaTotal: osModule.totalmem(),
+        tiempoActivo: osModule.uptime(),
     };
 
-    const logMessage = `[${new Date().toISOString()}] ${req.method} ${req.url}
-System Info: ${JSON.stringify(systemInfo, null, 2)}\n\n`;
+    const mensajeLog = `[${new Date().toISOString()}] ${solicitud.method} ${solicitud.url}
+Información del sistema: ${JSON.stringify(infoSistema, null, 2)}\n\n`;
 
-    const logFilePath = path.join(__dirname, 'log_info.txt');
+    const rutaArchivoLog = pathModule.join(__dirname, 'log_info.txt');
 
     try {
-        await fs.appendFile(logFilePath, logMessage);
-    } catch (err) {
-        console.error('Error writing to log file:', err);
+        await fsPromises.appendFile(rutaArchivoLog, mensajeLog);
+    } catch (error) {
+        console.error('Error al escribir en el archivo de log:', error);
     }
 }
 
-// Create an HTTP server
-const server = http.createServer(async (req, res) => {
-    await logRequest(req); // Log each request with system info
+// Crear servidor HTTP
+const servidor = httpModule.createServer(async (solicitud, respuesta) => {
+    // Registrar cada petición con información del sistema
+    await registrarPeticion(solicitud);
 
-    if (req.url === '/') {
-        const filePath = path.join(__dirname, 'message.txt');
+    if (solicitud.url === '/') {
+        const rutaArchivoMensaje = pathModule.join(__dirname, 'message.txt');
 
         try {
-            const data = await fs.readFile(filePath, 'utf8');
-            eventEmitter.emit('fileRead', 'message.txt');
-            res.writeHead(200, { 'Content-Type': 'text/plain' });
-            res.end(data);
-        } catch (err) {
-            res.writeHead(500, { 'Content-Type': 'text/plain' });
-            res.end('Error reading file.');
+            const contenido = await fsPromises.readFile(rutaArchivoMensaje, 'utf8');
+            eventoEmisor.emit('archivoLeido', 'message.txt');
+            respuesta.writeHead(200, { 'Content-Type': 'text/plain' });
+            respuesta.end(contenido);
+        } catch (error) {
+            respuesta.writeHead(500, { 'Content-Type': 'text/plain' });
+            respuesta.end('Error al leer el archivo.');
         }
 
-    } else if (req.url === '/info') {
-        // Get system information using the os module
-        const systemInfo = {
-            platform: os.platform(),
-            architecture: os.arch(),
-            freeMemory: os.freemem(),
-            totalMemory: os.totalmem(),
-            uptime: os.uptime(),
+    } else if (solicitud.url === '/info') {
+        // Obtener información del sistema
+        const infoSistema = {
+            plataforma: osModule.platform(),
+            arquitectura: osModule.arch(),
+            memoriaLibre: osModule.freemem(),
+            memoriaTotal: osModule.totalmem(),
+            tiempoActivo: osModule.uptime(),
         };
 
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(systemInfo, null, 2));
+        respuesta.writeHead(200, { 'Content-Type': 'application/json' });
+        respuesta.end(JSON.stringify(infoSistema, null, 2));
 
-    } else if (req.url === '/time') {
-        // Get current server time
-        const currentTime = new Date().toLocaleString();
+    } else if (solicitud.url === '/time') {
+        // Obtener la hora actual del servidor
+        const horaActual = new Date().toLocaleString();
 
-        res.writeHead(200, { 'Content-Type': 'text/plain' });
-        res.end(`Current Server Time: ${currentTime}`);
+        respuesta.writeHead(200, { 'Content-Type': 'text/plain' });
+        respuesta.end(`Hora actual del servidor: ${horaActual}`);
 
     } else {
-        res.writeHead(404, { 'Content-Type': 'text/plain' });
-        res.end('Page Not Found');
+        // Ruta no encontrada
+        respuesta.writeHead(404, { 'Content-Type': 'text/plain' });
+        respuesta.end('Página no encontrada');
     }
 });
 
-// Start the server
-server.listen(3000, () => {
-    console.log('Server running at http://localhost:3000/');
+// Iniciar el servidor en el puerto 3000
+servidor.listen(3000, () => {
+    console.log('Servidor corriendo en http://localhost:3000/');
 });
